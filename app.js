@@ -60,9 +60,25 @@ const pad = n => String(n).padStart(2, '0');
 const fmtMin = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const monthKey = (y, m) => `${y}-${m}`;
 const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/* ---------------- Zeit: immer Neuss (Europe/Berlin) ----------------
+   Alle Uhrzeiten im Plan sind Ortszeit Neuss. Wer die Seite aus einer anderen
+   Zeitzone öffnet, soll trotzdem die aktuelle Belegung in Neuss sehen.
+   toNeuss() liefert ein Date, dessen lokale Felder (Jahr … Minute) der
+   Wanduhr in Neuss entsprechen; damit rechnet der Rest des Codes unverändert. */
+const TZ = 'Europe/Berlin';
+const _tzFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23',
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+function toNeuss(d) {
+  const p = {}; for (const x of _tzFmt.formatToParts(d)) p[x.type] = x.value;
+  return new Date(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+}
+const nowNeuss = () => toNeuss(new Date());
+// Weicht die Zeitzone des Geräts von Neuss ab? (dann "Uhrzeit Neuss" anzeigen)
+const otherTz = () => Math.abs(nowNeuss() - new Date()) > 60 * 1000;
+
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+const nowMinutes = () => { const n = nowNeuss(); return n.getHours() * 60 + n.getMinutes(); };
 const normTeam = s => s.toLowerCase().replace(/[\s\-–]+/g, ' ').trim();
 
 /* CSV-Parser (RFC 4180, mit Zeilenumbrüchen in Anführungszeichen) */
@@ -467,7 +483,7 @@ const teamsHtml = ids => ids.map(id => esc(teamName(id))).join(' + ');
 /* ---------------- Rendering: Jetzt ---------------- */
 function renderNow() {
   const body = $('#nowBody');
-  const today = startOfDay(new Date());
+  const today = startOfDay(nowNeuss());
   const mo = monthFor(today);
   if (!mo) { body.innerHTML = '<div class="muted">Lade Plan …</div>'; return; }
   if (mo.status !== 'ok') { body.innerHTML = `<div class="muted">Kein Plan für ${esc(mo.name)} gefunden.</div>`; return; }
@@ -569,7 +585,7 @@ function offIceLabel(s) {
 }
 
 function renderDay() {
-  const d = addDays(startOfDay(new Date()), state.dayOffset);
+  const d = addDays(startOfDay(nowNeuss()), state.dayOffset);
   $('#dayTitle').textContent = dayLabel(d, state.dayOffset);
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.dayMode));
   const ul = $('#dayList');
@@ -642,7 +658,7 @@ function renderDay() {
 
 /* ---------------- Rendering: Mannschaft / Woche ---------------- */
 function weekDays() {
-  const today = startOfDay(new Date());
+  const today = startOfDay(nowNeuss());
   const mon = addDays(today, -((today.getDay() + 6) % 7) + state.weekOffset * 7);
   return Array.from({ length: 7 }, (_, i) => addDays(mon, i));
 }
@@ -669,7 +685,7 @@ function renderWeek() {
   const box = $('#weekList');
   if (!state.team) { box.innerHTML = '<div class="empty">Wähle oben eine Mannschaft.</div>'; return; }
 
-  const todayKey = dateKey(new Date());
+  const todayKey = dateKey(nowNeuss());
   const now = nowMinutes();
   box.innerHTML = days.map(d => {
     const mo = monthFor(d);
@@ -701,12 +717,12 @@ function isoWeek(d) {
 
 /* ---------------- Status / Uhr ---------------- */
 function renderStatus() {
-  const n = new Date();
-  $('#clock').textContent = `${WD_LONG[n.getDay()]}, ${n.getDate()}. ${MONTHS[n.getMonth()].length > 5 ? MONTHS[n.getMonth()].slice(0, 3) + '.' : MONTHS[n.getMonth()]} · ${pad(n.getHours())}:${pad(n.getMinutes())} Uhr`;
+  const n = nowNeuss();
+  $('#clock').textContent = `${WD_LONG[n.getDay()]}, ${n.getDate()}. ${MONTHS[n.getMonth()].length > 5 ? MONTHS[n.getMonth()].slice(0, 3) + '.' : MONTHS[n.getMonth()]} · ${pad(n.getHours())}:${pad(n.getMinutes())} Uhr${otherTz() ? ' (Neuss)' : ''}`;
   const mo = monthFor(n);
   const parts = [];
   if (mo && mo.stand) parts.push(`Plan ${mo.name}: Stand ${mo.stand}`);
-  if (state.lastLoad) parts.push(`geladen ${pad(state.lastLoad.getHours())}:${pad(state.lastLoad.getMinutes())}`);
+  if (state.lastLoad) { const l = toNeuss(state.lastLoad); parts.push(`geladen ${pad(l.getHours())}:${pad(l.getMinutes())}`); }
   if (state.error) parts.push(`⚠ ${state.error}`);
   $('#status').textContent = parts.join(' · ') || '–';
 }
@@ -724,7 +740,7 @@ async function refresh(force = true) {
   if (state.loading) return;
   state.loading = true; state.error = null;
   $('#refreshBtn').classList.add('spin');
-  const today = startOfDay(new Date());
+  const today = startOfDay(nowNeuss());
   const dates = [today, addDays(today, state.dayOffset), ...weekDays()];
   try {
     await Promise.all([ensureMonths(dates, force), loadCity(force)]);
@@ -739,7 +755,7 @@ async function refresh(force = true) {
 
 /* nur nachladen, wenn durch Blättern ein neuer Monat gebraucht wird */
 async function ensureVisible() {
-  const dates = [addDays(startOfDay(new Date()), state.dayOffset), ...weekDays()];
+  const dates = [addDays(startOfDay(nowNeuss()), state.dayOffset), ...weekDays()];
   const missing = dates.some(d => !monthFor(d) || monthFor(d).fromCache);
   renderAll();
   if (missing) { await ensureMonths(dates); renderAll(); }
@@ -762,7 +778,7 @@ $('#weekTitle').addEventListener('click', () => { state.weekOffset = 0; ensureVi
    beide NICHT gesetzt. Innerhalb des Monats wird die Auswahl gemerkt. */
 const FILTER_KEYS = ['nevDaily.hideCity', 'nevDaily.onlyHall'];
 function resetFiltersIfNewMonth() {
-  const n = new Date(), cur = `${n.getFullYear()}-${n.getMonth() + 1}`;
+  const n = nowNeuss(), cur = `${n.getFullYear()}-${n.getMonth() + 1}`;
   if (safeGet('nevDaily.filterMonth') === cur) return false;
   FILTER_KEYS.forEach(k => safeSet(k, '0'));
   safeSet('nevDaily.filterMonth', cur);
