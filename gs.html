@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="robots" content="noindex">
+  <title>NEV Daily – Geschäftsstelle</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css?v=2026-12-05a">
+  <style>
+    :root { --gs: #2fbf71; }
+    .gs-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+    .card { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+    .card h2 { margin: 0 0 10px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gs); }
+    label.f { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; font-weight: 700; }
+    input.in { width: 100%; height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid #3a3a3a; background: #111; color: #fff; font: inherit; font-size: 1rem; color-scheme: dark; }
+    input.in:focus { outline: 2px solid var(--gs); border-color: transparent; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn { width: 100%; height: 48px; margin-top: 14px; border-radius: 10px; border: 0; background: var(--gs); color: #04210f; font-weight: 900; font-size: 1rem; cursor: pointer; }
+    .btn:disabled { opacity: .5; }
+    .btn.sec { background: #2a2a2a; color: #ddd; font-weight: 700; }
+    .chk2 { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: .88rem; }
+    .chk2 input { accent-color: var(--gs); width: 18px; height: 18px; }
+    .msg { margin-top: 10px; font-size: .9rem; min-height: 1.2em; }
+    .msg.err { color: #ff6b81; } .msg.ok { color: var(--gs); }
+    .day-h { margin: 14px 0 6px; font-size: .78rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .ent { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 6px; border-radius: 10px; background: #141414; border-left: 4px solid var(--gs); }
+    .ent .tm { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .ent .ini { flex: 1; color: #ddd; }
+    .del { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #553; background: transparent; color: #ffb3bf; font-weight: 700; cursor: pointer; }
+    .del.confirm { background: var(--red); border-color: var(--red); color: #fff; }
+    .back { color: #ccc; text-decoration: none; font-size: .9rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a href="./"><img class="logo" src="assets/nev-logo.png" alt="Neusser EV – zurück zu NEV Daily"></a>
+    <div class="brand">
+      <div class="title">NEV <span>GS</span></div>
+      <div class="clock">Geschäftsstelle eintragen</div>
+    </div>
+    <a class="back" href="./">‹ Daily</a>
+  </header>
+
+  <main class="gs-wrap">
+    <!-- Anmeldung -->
+    <section id="login" class="card">
+      <h2>Anmelden</h2>
+      <label class="f" for="pw">Passwort</label>
+      <input class="in" id="pw" type="password" autocomplete="current-password">
+      <label class="chk2"><input type="checkbox" id="remember" checked> auf diesem Gerät merken</label>
+      <button class="btn" id="loginBtn">Weiter</button>
+      <div class="msg" id="loginMsg"></div>
+    </section>
+
+    <!-- Eintragen + Liste -->
+    <section id="app" class="hidden">
+      <div class="card">
+        <h2>GS besetzt</h2>
+        <label class="f" for="datum">Tag</label>
+        <input class="in" id="datum" type="date">
+        <div class="row2">
+          <div><label class="f" for="von">von</label><input class="in" id="von" type="time" step="900"></div>
+          <div><label class="f" for="bis">bis</label><input class="in" id="bis" type="time" step="900"></div>
+        </div>
+        <label class="f" for="ini">Initialen</label>
+        <input class="in" id="ini" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="z. B. MN">
+        <button class="btn" id="addBtn">Eintragen</button>
+        <div class="msg" id="addMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Eingetragen (ab heute)</h2>
+        <div id="list"><div class="muted">Lade …</div></div>
+      </div>
+
+      <button class="btn sec" id="logoutBtn">Abmelden</button>
+    </section>
+  </main>
+
+  <footer class="foot"><div>Zeiten sind Ortszeit Neuss.</div></footer>
+
+<script>
+/* URL der Apps-Script-Web-App (Bereitstellen → Web-App → URL). */
+const GS_URL = '';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const get = (k, store = localStorage) => { try { return store.getItem(k); } catch { return null; } };
+const set = (k, v, store = localStorage) => { try { v == null ? store.removeItem(k) : store.setItem(k, v); } catch { /* egal */ } };
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+let PW = get('nevGs.pw') || get('nevGs.pw', sessionStorage) || '';
+
+/* heutiges Datum in Neuss als JJJJ-MM-TT */
+function todayNeuss() {
+  const p = {}; for (const x of new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())) p[x.type] = x.value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+const isoToDe = iso => iso.split('-').reverse().join('.');
+const deToDate = de => { const [d, m, y] = de.split('.').map(Number); return new Date(y, m - 1, d); };
+
+async function call(body) {
+  if (!GS_URL) throw new Error('Die GS-Verbindung ist noch nicht eingerichtet.');
+  // text/plain = "einfache" Anfrage, kein CORS-Vorabcheck nötig
+  const r = await fetch(GS_URL, { method: 'POST', body: JSON.stringify({ ...body, pw: PW }) });
+  if (!r.ok) throw new Error(`Server antwortet mit HTTP ${r.status}`);
+  return r.json();
+}
+
+function renderList(entries) {
+  const box = $('#list');
+  if (!entries || !entries.length) { box.innerHTML = '<div class="muted">Keine Einträge.</div>'; return; }
+  let html = '', last = '';
+  for (const e of entries) {
+    if (e.datum !== last) {
+      const d = deToDate(e.datum);
+      html += `<div class="day-h">${WD[d.getDay()]}, ${esc(e.datum)}</div>`; last = e.datum;
+    }
+    html += `<div class="ent"><span class="tm">${esc(e.von)}–${esc(e.bis)}</span><span class="ini">${esc(e.ini)}</span>
+      <button class="del" data-id="${esc(e.id)}">Löschen</button></div>`;
+  }
+  box.innerHTML = html;
+}
+
+function showApp(entries) {
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  renderList(entries);
+}
+
+async function login() {
+  PW = $('#pw').value; $('#loginMsg').className = 'msg'; $('#loginMsg').textContent = 'Prüfe …';
+  $('#loginBtn').disabled = true;
+  try {
+    const res = await call({ action: 'list' });
+    if (!res.ok) throw new Error(res.error || 'Fehler');
+    if ($('#remember').checked) set('nevGs.pw', PW); else set('nevGs.pw', PW, sessionStorage);
+    showApp(res.entries);
+  } catch (err) {
+    $('#loginMsg').className = 'msg err'; $('#loginMsg').textContent = err.message;
+  } finally { $('#loginBtn').disabled = false; }
+}
+
+async function add() {
+  const msg = $('#addMsg'); msg.className = 'msg';
+  const datum = $('#datum').value, von = $('#von').value, bis = $('#bis').value, ini = $('#ini').value.trim();
+  if (!datum || !von || !bis || !ini) { msg.className = 'msg err'; msg.textContent = 'Bitte Tag, von, bis und Initialen ausfüllen.'; return; }
+  if (bis <= von) { msg.className = 'msg err'; msg.textContent = '„bis“ muss nach „von“ liegen.'; return; }
+  msg.textContent = 'Speichere …'; $('#addBtn').disabled = true;
+  try {
+    const res = await call({ action: 'add', datum: isoToDe(datum), von, bis, ini });
+    if (!res.ok) throw new Error(res.error || 'Fehler');
+    set('nevGs.ini', ini.toUpperCase());
+    msg.className = 'msg ok'; msg.textContent = `Eingetragen: ${isoToDe(datum)}, ${von}–${bis} (${ini.toUpperCase()})`;
+    renderList(res.entries);
+  } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  finally { $('#addBtn').disabled = false; }
+}
+
+/* Löschen: erster Tipp fragt nach ("Sicher?"), zweiter löscht */
+$('#list').addEventListener('click', async ev => {
+  const b = ev.target.closest('.del'); if (!b) return;
+  if (!b.classList.contains('confirm')) {
+    document.querySelectorAll('.del.confirm').forEach(x => { x.classList.remove('confirm'); x.textContent = 'Löschen'; });
+    b.classList.add('confirm'); b.textContent = 'Sicher?'; return;
+  }
+  b.disabled = true; b.textContent = '…';
+  try {
+    const res = await call({ action: 'delete', id: b.dataset.id });
+    if (!res.ok && !res.entries) throw new Error(res.error || 'Fehler');
+    renderList(res.entries);
+  } catch (err) { b.disabled = false; b.textContent = 'Fehler'; $('#addMsg').className = 'msg err'; $('#addMsg').textContent = err.message; }
+});
+
+$('#loginBtn').addEventListener('click', login);
+$('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('#addBtn').addEventListener('click', add);
+$('#logoutBtn').addEventListener('click', () => { set('nevGs.pw', null); set('nevGs.pw', null, sessionStorage); location.reload(); });
+
+// Vorbelegung
+$('#datum').value = todayNeuss();
+$('#datum').min = todayNeuss();
+$('#ini').value = get('nevGs.ini') || '';
+if (!GS_URL) { $('#loginMsg').className = 'msg err'; $('#loginMsg').textContent = 'Die GS-Verbindung ist noch nicht eingerichtet.'; }
+else if (PW) {
+  // gemerktes Passwort: direkt anmelden
+  $('#pw').value = PW; login();
+}
+</script>
+</body>
+</html>

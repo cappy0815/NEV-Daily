@@ -29,6 +29,7 @@ const CONFIG = {
   // verbundene Zellen = Belegungsblock). Wird per htmlview geladen, weil nur
   // dort die verbundenen Zellen (colspan/rowspan) mitgeliefert werden.
   CITY_GID: '1732916025',
+  GS_SHEET: 'Geschäftsstelle',
   CACHE_KEY: 'nevDaily.cache.v3',
   TEAM_KEY: 'nevDaily.team',
 };
@@ -41,6 +42,7 @@ const WD_LONG = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag'
 const state = {
   months: new Map(),      // "2026-10" (Monat 0-basiert) -> {status, stand, teams, entries}
   city: null,             // Belegungsplan Stadt: {status, blocks:[{wd,start,end,label,kind,notes}], notes}
+  gs: null,               // Geschäftsstelle: {status, entries:[{date:'JJJJ-MM-TT', start, end, ini}]}
   dayOffset: 0,           // Tag-Ansicht: 0 = heute
   weekOffset: 0,          // Wochen-Ansicht: 0 = aktuelle Woche
   team: safeGet(CONFIG.TEAM_KEY) || '',
@@ -247,6 +249,33 @@ async function loadIndex(force = false) {
   return map;
 }
 
+/* Geschäftsstelle: Blatt "Geschäftsstelle" im Trainingsplan, eingetragen über gs.html.
+   Spalten: ID | Datum (TT.MM.JJJJ) | von | bis | Initialen | eingetragen am */
+async function loadGS() {
+  const gid = state.sheetIndex && state.sheetIndex[CONFIG.GS_SHEET];
+  if (!gid) { state.gs = { status: 'missing', entries: [] }; return; }
+  try {
+    const grid = parseHtmlGrid(await fetchText(
+      `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/htmlview/sheet?headers=false&gid=${gid}&_=${Date.now()}`));
+    const entries = [];
+    const tm = t => { const m = /^(\d{1,2})[.:](\d{2})$/.exec((t || '').trim()); return m ? +m[1] * 60 + +m[2] : null; };
+    for (const row of (grid || []).slice(1)) {
+      if (!row) continue;
+      const c = j => (row[j] ? row[j].text : '');
+      const dm = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(c(1).trim());
+      const start = tm(c(2)), end = tm(c(3));
+      if (!dm || start == null || end == null || end <= start) continue;
+      entries.push({ date: `${dm[3]}-${dm[2]}-${dm[1]}`, start, end, ini: c(4).trim() });
+    }
+    state.gs = { status: 'ok', entries };
+  } catch (err) {
+    console.error(err);
+    if (!state.gs) state.gs = { status: 'error', entries: [] };
+  }
+}
+const gsOn = d => (state.gs && state.gs.status === 'ok' ? state.gs.entries.filter(e => e.date === dateKey(d)) : [])
+  .sort((a, b) => a.start - b.start);
+
 async function loadMonth(y, m) {
   const name = `${MONTHS[m]} ${y}`;
   const gid = state.sheetIndex && state.sheetIndex[name];
@@ -415,7 +444,8 @@ function saveCache() {
   const obj = {};
   for (const [k, v] of state.months) if (v.status === 'ok') obj[k] = v;
   const city = state.city && state.city.status === 'ok' ? state.city : null;
-  safeSet(CONFIG.CACHE_KEY, JSON.stringify({ t: Date.now(), months: obj, city }));
+  const gs = state.gs && state.gs.status === 'ok' ? state.gs : null;
+  safeSet(CONFIG.CACHE_KEY, JSON.stringify({ t: Date.now(), months: obj, city, gs }));
 }
 function loadCache() {
   try {
@@ -423,6 +453,7 @@ function loadCache() {
     if (!c) return;
     for (const [k, v] of Object.entries(c.months)) state.months.set(k, { ...v, fromCache: true });
     if (c.city) state.city = { ...c.city, fromCache: true };
+    if (c.gs) state.gs = { ...c.gs, fromCache: true };
     state.lastLoad = new Date(c.t);
   } catch { /* Cache defekt -> ignorieren */ }
 }
@@ -481,7 +512,28 @@ function timeHtml(e) {
 const teamsHtml = ids => ids.map(id => esc(teamName(id))).join(' + ');
 
 /* ---------------- Rendering: Jetzt ---------------- */
+/* Grüner GS-Hinweis unter der Jetzt-Karte – nur wenn heute ein Eintrag existiert */
+function renderGsNow() {
+  const box = $('#gsNow');
+  const list = gsOn(startOfDay(nowNeuss()));
+  const now = nowMinutes();
+  const cur = list.filter(e => e.start <= now && now < e.end);
+  const next = list.filter(e => e.start > now);
+  if (cur.length) {
+    const e = cur[0];
+    box.innerHTML = `<span class="gs-dot"></span><b>Geschäftsstelle besetzt</b><span>${e.ini ? esc(e.ini) + ' · ' : ''}bis ${fmtMin(e.end)}</span>`;
+    box.className = 'gs-now on';
+  } else if (next.length) {
+    const e = next[0];
+    box.innerHTML = `<span class="gs-dot off"></span><b>Geschäftsstelle heute</b><span>${fmtMin(e.start)}–${fmtMin(e.end)}${e.ini ? ' · ' + esc(e.ini) : ''}</span>`;
+    box.className = 'gs-now';
+  } else {
+    box.className = 'gs-now hidden'; box.innerHTML = '';
+  }
+}
+
 function renderNow() {
+  renderGsNow();
   const body = $('#nowBody');
   const today = startOfDay(nowNeuss());
   const mo = monthFor(today);
@@ -611,6 +663,10 @@ function renderDay() {
     slots.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || (a.end ?? 0) - (b.end ?? 0));
   }
 
+  // Geschäftsstelle: in jeder Ansicht und unabhängig von den Filtern
+  for (const g of gsOn(d)) slots.push({ kind: 'gs', type: 'gs', start: g.start, end: g.end, ini: g.ini, teams: [] });
+  slots.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || (a.end ?? 0) - (b.end ?? 0));
+
   // Ansicht "Alle": Off-Ice der NEV-Eiszeit zuordnen, die zur selben Zeit läuft.
   // Vorrang hat die Eiszeit, in die der Off-Ice-Beginn fällt, sonst die mit der größten Überschneidung.
   if (mode === 'all') {
@@ -639,6 +695,11 @@ function renderDay() {
     // Karte erst ausgrauen, wenn auch das parallele Off-Ice vorbei ist
     const live = isLive(s), past = isPast(s) && (s.parallel || []).every(isPast);
     const cls = ['slot', s.type, `k-${s.kind}`, live ? 'live' : '', past && !live ? 'past' : '', s.cancelled ? 'cancelled' : ''].join(' ');
+    if (s.kind === 'gs') {
+      return `<li class="${cls}">${timeHtml(s)}<div>
+        <div class="who">Geschäftsstelle besetzt${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
+        <div class="where"><span class="badge gs">GS</span>${s.ini ? `<span>${esc(s.ini)}</span>` : ''}</div></div></li>`;
+    }
     if (s.kind === 'city') {
       return `<li class="${cls} city-${s.cityKind}">${timeHtml(s)}<div>
         <div class="who">${esc(s.label)}${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
@@ -718,7 +779,7 @@ function isoWeek(d) {
 /* ---------------- Status / Uhr ---------------- */
 function renderStatus() {
   const n = nowNeuss();
-  $('#clock').textContent = `${WD_LONG[n.getDay()]}, ${n.getDate()}. ${MONTHS[n.getMonth()].length > 5 ? MONTHS[n.getMonth()].slice(0, 3) + '.' : MONTHS[n.getMonth()]} · ${pad(n.getHours())}:${pad(n.getMinutes())} Uhr${otherTz() ? ' (Neuss)' : ''}`;
+  $('#clock').textContent = `${WD_LONG[n.getDay()]}, ${n.getDate()}. ${MONTHS[n.getMonth()].length > 5 ? MONTHS[n.getMonth()].slice(0, 3) + '.' : MONTHS[n.getMonth()]} · ${pad(n.getHours())}:${pad(n.getMinutes())} ${otherTz() ? 'Neuss' : 'Uhr'}`;
   const mo = monthFor(n);
   const parts = [];
   if (mo && mo.stand) parts.push(`Plan ${mo.name}: Stand ${mo.stand}`);
@@ -743,7 +804,7 @@ async function refresh(force = true) {
   const today = startOfDay(nowNeuss());
   const dates = [today, addDays(today, state.dayOffset), ...weekDays()];
   try {
-    await Promise.all([ensureMonths(dates, force), loadCity(force)]);
+    await Promise.all([ensureMonths(dates, force).then(() => loadGS()), loadCity(force)]);
     saveCache();
     state.lastLoad = new Date();
   } finally {

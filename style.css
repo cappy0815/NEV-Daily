@@ -201,3 +201,18 @@ select {
 .par-row.live .pt { color: #5ac8fa; }
 .par-row + .par-row { margin-top: 4px; }
 .par-row .pr { display: block; color: var(--muted); font-size: .8rem; }
+
+/* ---------- Geschäftsstelle (GS) ---------- */
+:root { --gs: #2fbf71; }
+.gs-btn { text-decoration: none; color: var(--gs); font-weight: 900; font-size: .85rem; letter-spacing: .02em; border-color: #2c5a3f; }
+.top .icon-btn + .icon-btn { margin-left: 2px; }
+.gs-now { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 14px; padding: 10px 14px;
+  border-radius: 12px; background: #10241a; border: 1px solid #1f4d34; color: #cfeedd; font-size: .92rem; }
+.gs-now b { color: var(--gs); }
+.gs-now.on { background: #123a24; border-color: var(--gs); }
+.gs-now.hidden { display: none; }
+.gs-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gs); box-shadow: 0 0 6px var(--gs); animation: pulse 1.6s infinite; }
+.gs-dot.off { background: transparent; border: 2px solid var(--gs); box-shadow: none; animation: none; width: 8px; height: 8px; }
+.slot.gs { border-left-color: var(--gs); background: #10241a; }
+.slot.gs .who { color: #cfeedd; }
+.badge.gs { background: var(--gs); color: #04210f; }

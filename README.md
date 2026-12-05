@@ -49,3 +49,11 @@ Logo und Farben: Neusser EV (neusserev.de).
 
 GitHub Pages liefert alle Dateien mit `Cache-Control: max-age=600` aus; Handys nehmen `app.js` und `style.css` dann bis zu 10 Minuten aus dem Cache, auch beim Neuladen.
 Deshalb bei jeder Änderung in `index.html` die Versionsnummer erhöhen (drei Stellen: `style.css?v=…`, `app.js?v=…` und die Anzeige „Version …“ im Footer).
+
+## Geschäftsstelle (GS)
+
+- **Anzeige:** NEV Daily liest das Blatt „Geschäftsstelle“ im Trainingsplan (Spalten ID | Datum TT.MM.JJJJ | von | bis | Initialen | eingetragen am). Ist die GS gerade besetzt, erscheint über der Jetzt-Karte ein grüner Hinweis; ein Eintrag für später am Tag wird ebenfalls angezeigt. Im Tagesplan steht die GS als grüne Karte, in jeder Ansicht und unabhängig von den Filtern.
+- **Eintragen/Löschen:** `gs.html` (GS-Knopf oben in NEV Daily). Ein gemeinsames Passwort für alle.
+- **Speichern:** `apps-script/Code.gs`, ein Google Apps Script, gebunden an den Trainingsplan und als Web-App bereitgestellt. Es prüft das Passwort serverseitig; das Passwort steht nicht im Code, sondern in den Script-Eigenschaften (`GS_PASSWORT`). Die Web-App-URL steht in `gs.html` (`GS_URL`).
+
+Einrichtung des Scripts: Trainingsplan → Erweiterungen → Apps Script → Inhalt von `apps-script/Code.gs` einfügen → Projekteinstellungen → Script-Eigenschaft `GS_PASSWORT` anlegen → Bereitstellen → Neue Bereitstellung → Web-App, „Ausführen als: Ich“, „Zugriff: Jeder“ → URL in `gs.html` eintragen.
