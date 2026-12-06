@@ -779,7 +779,8 @@ function isoWeek(d) {
 /* ---------------- Status / Uhr ---------------- */
 function renderStatus() {
   const n = nowNeuss();
-  $('#clock').textContent = `${WD_LONG[n.getDay()]}, ${n.getDate()}. ${MONTHS[n.getMonth()].length > 5 ? MONTHS[n.getMonth()].slice(0, 3) + '.' : MONTHS[n.getMonth()]} · ${pad(n.getHours())}:${pad(n.getMinutes())} ${otherTz() ? 'Neuss' : 'Uhr'}`;
+  // kurz halten, damit die Zeile auf dem Handy nicht umbricht
+  $('#clock').textContent = `${WD_SHEET[n.getDay()].charAt(0)}${WD_SHEET[n.getDay()].charAt(1).toLowerCase()}, ${n.getDate()}.${n.getMonth() + 1}. · ${pad(n.getHours())}:${pad(n.getMinutes())} ${otherTz() ? 'Neuss' : 'Uhr'}`;
   const mo = monthFor(n);
   const parts = [];
   if (mo && mo.stand) parts.push(`Plan ${mo.name}: Stand ${mo.stand}`);

@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; }
 .brand { flex: 1; min-width: 0; }
 .title { font-weight: 900; font-size: 1.45rem; letter-spacing: .02em; text-transform: uppercase; font-style: italic; }
 .title span { color: var(--red); }
-.clock { color: #cfcfcf; font-size: .85rem; margin-top: 1px; }
+.clock { color: #cfcfcf; font-size: .85rem; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn {
   width: 42px; height: 42px; border-radius: 50%; border: 1px solid #3a3a3a;
   background: rgba(255,255,255,.04); display: grid; place-items: center; cursor: pointer;
@@ -205,7 +205,8 @@ select {
 /* ---------- Geschäftsstelle (GS) ---------- */
 :root { --gs: #2fbf71; }
 .gs-btn { text-decoration: none; color: var(--gs); font-weight: 900; font-size: .85rem; letter-spacing: .02em; border-color: #2c5a3f; }
-.top .icon-btn + .icon-btn { margin-left: 2px; }
+/* Kopf-Knöpfe immer gleich groß, auch <a> neben <button>, und nie gestaucht */
+.top .icon-btn { flex: none; box-sizing: border-box; width: 42px; height: 42px; padding: 0; margin: 0; line-height: 1; }
 .gs-now { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 14px; padding: 10px 14px;
   border-radius: 12px; background: #10241a; border: 1px solid #1f4d34; color: #cfeedd; font-size: .92rem; }
 .gs-now b { color: var(--gs); }
@@ -216,3 +217,7 @@ select {
 .slot.gs { border-left-color: var(--gs); background: #10241a; }
 .slot.gs .who { color: #cfeedd; }
 .badge.gs { background: var(--gs); color: #04210f; }
+.top a.icon-btn { text-decoration: none; }
+.top a.icon-btn:not(.gs-btn) { color: #fff; }
+.top > a:first-child { display: block; flex: none; line-height: 0; }
+@media (max-width: 380px) { .top { gap: 8px; } .logo { width: 48px; } .title { font-size: 1.25rem; } }
