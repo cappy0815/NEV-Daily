@@ -1,6 +1,6 @@
 /**
  * NEV Daily – Geschäftsstelle (GS)
- * Google Apps Script, gebunden an das Sheet "NEV Trainingsplan".
+ * Google Apps Script für das Sheet "NEV Trainingsplan" (im Sheet oder eigenständig).
  *
  * Nimmt von gs.html (GitHub Pages) Einträge entgegen, löscht sie und liefert
  * die Liste. Das Passwort wird HIER geprüft (bei Google), nicht im Browser.
@@ -12,6 +12,9 @@
  */
 
 const GS_SHEET = 'Geschäftsstelle';
+// ID des Trainingsplans – so läuft das Script im Sheet (Erweiterungen → Apps Script)
+// und genauso als eigenständiges Projekt auf script.google.com.
+const SHEET_ID = '1s2QkXiJff1gNqS_ZArzkhFCoRYuKUIdJaWfZAs79Y10';
 const TZ = 'Europe/Berlin';
 
 function doGet() {
@@ -36,7 +39,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = SpreadsheetApp.getActive().getSheetByName(GS_SHEET);
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(GS_SHEET);
     if (!sh) return out_({ ok: false, error: 'Blatt "' + GS_SHEET + '" fehlt' });
 
     if (req.action === 'add') {
