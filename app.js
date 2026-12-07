@@ -521,7 +521,7 @@ function renderGsNow() {
   const next = list.filter(e => e.start > now);
   if (cur.length) {
     const e = cur[0];
-    box.innerHTML = `<span class="gs-dot"></span><b>Geschäftsstelle besetzt</b><span>${e.ini ? esc(e.ini) + ' · ' : ''}bis ${fmtMin(e.end)}</span>`;
+    box.innerHTML = `<span class="gs-dot"></span><b>Geschäftsstelle geöffnet</b><span>${e.ini ? esc(e.ini) + ' · ' : ''}bis ${fmtMin(e.end)}</span>`;
     box.className = 'gs-now on';
   } else if (next.length) {
     const e = next[0];
@@ -697,7 +697,7 @@ function renderDay() {
     const cls = ['slot', s.type, `k-${s.kind}`, live ? 'live' : '', past && !live ? 'past' : '', s.cancelled ? 'cancelled' : ''].join(' ');
     if (s.kind === 'gs') {
       return `<li class="${cls}">${timeHtml(s)}<div>
-        <div class="who">Geschäftsstelle besetzt${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
+        <div class="who">Geschäftsstelle geöffnet${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
         <div class="where"><span class="badge gs">GS</span>${s.ini ? `<span>${esc(s.ini)}</span>` : ''}</div></div></li>`;
     }
     if (s.kind === 'city') {

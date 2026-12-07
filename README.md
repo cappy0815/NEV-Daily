@@ -52,7 +52,7 @@ Deshalb bei jeder Änderung in `index.html` die Versionsnummer erhöhen (drei St
 
 ## Geschäftsstelle (GS)
 
-- **Anzeige:** NEV Daily liest das Blatt „Geschäftsstelle“ im Trainingsplan (Spalten ID | Datum TT.MM.JJJJ | von | bis | Initialen | eingetragen am). Ist die GS gerade besetzt, erscheint über der Jetzt-Karte ein grüner Hinweis; ein Eintrag für später am Tag wird ebenfalls angezeigt. Im Tagesplan steht die GS als grüne Karte, in jeder Ansicht und unabhängig von den Filtern.
+- **Anzeige:** NEV Daily liest das Blatt „Geschäftsstelle“ im Trainingsplan (Spalten ID | Datum TT.MM.JJJJ | von | bis | Initialen | eingetragen am). Ist die GS gerade geöffnet, erscheint über der Jetzt-Karte ein grüner Hinweis; ein Eintrag für später am Tag wird ebenfalls angezeigt. Im Tagesplan steht die GS als grüne Karte, in jeder Ansicht und unabhängig von den Filtern.
 - **Eintragen/Löschen:** `gs.html` (GS-Knopf oben in NEV Daily). Ein gemeinsames Passwort für alle.
 - **Speichern:** `apps-script/Code.gs`, ein Google Apps Script, gebunden an den Trainingsplan und als Web-App bereitgestellt. Es prüft das Passwort serverseitig; das Passwort steht nicht im Code, sondern in den Script-Eigenschaften (`GS_PASSWORT`). Die Web-App-URL steht in `gs.html` (`GS_URL`).
 
