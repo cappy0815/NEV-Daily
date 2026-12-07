@@ -8,7 +8,7 @@
   <title>NEV Daily – Geschäftsstelle</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2026-12-07e">
+  <link rel="stylesheet" href="style.css?v=2026-12-07f">
   <style>
     :root { --gs: #2fbf71; }
     .gs-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
@@ -112,6 +112,17 @@ function todayNeuss() {
   const p = {}; for (const x of new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())) p[x.type] = x.value;
   return `${p.year}-${p.month}-${p.day}`;
 }
+/* aktuelle Uhrzeit in Neuss als HH:MM */
+function nowNeussHM() {
+  const p = {}; for (const x of new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())) p[x.type] = x.value;
+  return `${p.hour}:${p.minute}`;
+}
+const deKey = de => de.slice(6, 10) + de.slice(3, 5) + de.slice(0, 2);
+/* vergangen = Tag vorbei, oder heute und "bis" erreicht */
+function isPast(e) {
+  const today = todayNeuss().replace(/-/g, ''), k = deKey(e.datum);
+  return k < today || (k === today && e.bis <= nowNeussHM());
+}
 const isoToDe = iso => iso.split('-').reverse().join('.');
 const deToDate = de => { const [d, m, y] = de.split('.').map(Number); return new Date(y, m - 1, d); };
 
@@ -123,9 +134,12 @@ async function call(body) {
   return r.json();
 }
 
+let LAST = [];
 function renderList(entries) {
   const box = $('#list');
-  if (!entries || !entries.length) { box.innerHTML = '<div class="muted">Keine Einträge.</div>'; return; }
+  LAST = entries || [];
+  entries = LAST.filter(e => !isPast(e));   // heute schon abgelaufene stehen unter "Vergangene"
+  if (!entries.length) { box.innerHTML = '<div class="muted">Keine Einträge.</div>'; return; }
   box.innerHTML = entriesHtml(entries);
 }
 function entriesHtml(entries) {
@@ -157,11 +171,11 @@ async function loadPast() {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview/sheet?headers=false&gid=${GS_GID}&_=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-    const today = todayNeuss().replace(/-/g, '');
-    const key = de => de.slice(6, 10) + de.slice(3, 5) + de.slice(0, 2);
+    const key = deKey;
     const rows = [...doc.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
-    const past = rows.filter(c => c.length >= 5 && c[0] && c[0] !== 'ID' && /^\d{2}\.\d{2}\.\d{4}$/.test(c[1]) && key(c[1]) < today)
+    const past = rows.filter(c => c.length >= 5 && c[0] && c[0] !== 'ID' && /^\d{2}\.\d{2}\.\d{4}$/.test(c[1]))
       .map(c => ({ id: c[0], datum: c[1], von: c[2], bis: c[3], ini: c[4] }))
+      .filter(isPast)
       .sort((a, b) => (key(b.datum) + b.von).localeCompare(key(a.datum) + a.von));   // neueste zuerst
     $('#pastCount').textContent = `(${past.length})`;
     if (!past.length) { box.innerHTML = '<div class="muted">Keine.</div>'; return; }
@@ -227,6 +241,9 @@ $('#remember').addEventListener('change', e => {
   set('nevGs.remember', e.target.checked ? '1' : '0');
   if (!e.target.checked) set('nevGs.pw', null);   // Haken weg = gespeichertes Passwort sofort löschen
 });
+
+// Bleibt die Seite offen, rutschen abgelaufene Termine jede Minute nach "Vergangene"
+setInterval(() => { if (!$('#app').classList.contains('hidden')) { renderList(LAST); loadPast(); } }, 60 * 1000);
 
 // Vorbelegung
 $('#datum').value = todayNeuss();
