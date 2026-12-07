@@ -221,3 +221,4 @@ select {
 .top a.icon-btn:not(.gs-btn) { color: #fff; }
 .top > a:first-child { display: block; flex: none; line-height: 0; }
 @media (max-width: 380px) { .top { gap: 8px; } .logo { width: 48px; } .title { font-size: 1.25rem; } }
+.slot.gs.live { background: #123a24; border-color: var(--gs); box-shadow: 0 0 0 1px var(--gs) inset; }
