@@ -8,7 +8,7 @@
   <title>NEV Daily – Geschäftsstelle</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2026-12-07b">
+  <link rel="stylesheet" href="style.css?v=2026-12-07c">
   <style>
     :root { --gs: #2fbf71; }
     .gs-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
@@ -93,7 +93,12 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const get = (k, store = localStorage) => { try { return store.getItem(k); } catch { return null; } };
 const set = (k, v, store = localStorage) => { try { v == null ? store.removeItem(k) : store.setItem(k, v); } catch { /* egal */ } };
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-let PW = get('nevGs.pw') || get('nevGs.pw', sessionStorage) || '';
+// "auf diesem Gerät merken": Haken-Zustand wird gespeichert (Standard: an).
+// Ohne Haken wird das Passwort nirgends gespeichert, nur für diesen Seitenaufruf genutzt.
+const REMEMBER = get('nevGs.remember') !== '0';
+set('nevGs.pw', null, sessionStorage);            // Altlast früherer Version entfernen
+if (!REMEMBER) set('nevGs.pw', null);
+let PW = REMEMBER ? (get('nevGs.pw') || '') : '';
 
 /* heutiges Datum in Neuss als JJJJ-MM-TT */
 function todayNeuss() {
@@ -137,9 +142,11 @@ async function login() {
   try {
     const res = await call({ action: 'list' });
     if (!res.ok) throw new Error(res.error || 'Fehler');
-    if ($('#remember').checked) set('nevGs.pw', PW); else set('nevGs.pw', PW, sessionStorage);
+    set('nevGs.pw', $('#remember').checked ? PW : null);
     showApp(res.entries);
   } catch (err) {
+    // gemerktes Passwort ungültig (z. B. geändert) -> vergessen
+    if (/Passwort falsch/.test(err.message)) { set('nevGs.pw', null); $('#pw').value = ''; }
     $('#loginMsg').className = 'msg err'; $('#loginMsg').textContent = err.message;
   } finally { $('#loginBtn').disabled = false; }
 }
@@ -178,7 +185,12 @@ $('#list').addEventListener('click', async ev => {
 $('#loginBtn').addEventListener('click', login);
 $('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 $('#addBtn').addEventListener('click', add);
-$('#logoutBtn').addEventListener('click', () => { set('nevGs.pw', null); set('nevGs.pw', null, sessionStorage); location.reload(); });
+$('#logoutBtn').addEventListener('click', () => { set('nevGs.pw', null); PW = ''; location.reload(); });
+$('#remember').checked = REMEMBER;
+$('#remember').addEventListener('change', e => {
+  set('nevGs.remember', e.target.checked ? '1' : '0');
+  if (!e.target.checked) set('nevGs.pw', null);   // Haken weg = gespeichertes Passwort sofort löschen
+});
 
 // Vorbelegung
 $('#datum').value = todayNeuss();
