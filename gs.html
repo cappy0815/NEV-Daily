@@ -8,7 +8,7 @@
   <title>NEV Daily – Geschäftsstelle</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=2026-12-07d">
+  <link rel="stylesheet" href="style.css?v=2026-12-07e">
   <style>
     :root { --gs: #2fbf71; }
     .gs-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
@@ -32,6 +32,9 @@
     .del { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #553; background: transparent; color: #ffb3bf; font-weight: 700; cursor: pointer; }
     .del.confirm { background: var(--red); border-color: var(--red); color: #fff; }
     .hidden { display: none; }
+    .past { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .past summary { cursor: pointer; color: var(--muted); font-weight: 700; font-size: .9rem; padding: 4px 0; }
+    .past .ent { opacity: .6; border-left-color: #555; }
   </style>
 </head>
 <body>
@@ -76,6 +79,10 @@
       <div class="card">
         <h2>Eingetragen (ab heute)</h2>
         <div id="list"><div class="muted">Lade …</div></div>
+        <details class="past" id="pastBox">
+          <summary>Vergangene Einträge <span id="pastCount"></span></summary>
+          <div id="pastList"><div class="muted">Lade …</div></div>
+        </details>
       </div>
 
       <button class="btn sec" id="logoutBtn">Abmelden</button>
@@ -119,6 +126,9 @@ async function call(body) {
 function renderList(entries) {
   const box = $('#list');
   if (!entries || !entries.length) { box.innerHTML = '<div class="muted">Keine Einträge.</div>'; return; }
+  box.innerHTML = entriesHtml(entries);
+}
+function entriesHtml(entries) {
   let html = '', last = '';
   for (const e of entries) {
     if (e.datum !== last) {
@@ -128,12 +138,37 @@ function renderList(entries) {
     html += `<div class="ent"><span class="tm">${esc(e.von)}–${esc(e.bis)}</span><span class="ini">${esc(e.ini)}</span>
       <button class="del" data-id="${esc(e.id)}">Löschen</button></div>`;
   }
-  box.innerHTML = html;
+  return html;
 }
 
 function showApp(entries) {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   renderList(entries);
+  loadPast();
+}
+
+/* Vergangene Einträge: direkt aus dem öffentlichen Blatt "Geschäftsstelle" gelesen
+   (das Script liefert nur ab heute). Gelöscht wird wie sonst über das Script. */
+const SHEET_ID = '1s2QkXiJff1gNqS_ZArzkhFCoRYuKUIdJaWfZAs79Y10';
+const GS_GID = '1601200001';
+async function loadPast() {
+  const box = $('#pastList');
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview/sheet?headers=false&gid=${GS_GID}&_=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const today = todayNeuss().replace(/-/g, '');
+    const key = de => de.slice(6, 10) + de.slice(3, 5) + de.slice(0, 2);
+    const rows = [...doc.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
+    const past = rows.filter(c => c.length >= 5 && c[0] && c[0] !== 'ID' && /^\d{2}\.\d{2}\.\d{4}$/.test(c[1]) && key(c[1]) < today)
+      .map(c => ({ id: c[0], datum: c[1], von: c[2], bis: c[3], ini: c[4] }))
+      .sort((a, b) => (key(b.datum) + b.von).localeCompare(key(a.datum) + a.von));   // neueste zuerst
+    $('#pastCount').textContent = `(${past.length})`;
+    if (!past.length) { box.innerHTML = '<div class="muted">Keine.</div>'; return; }
+    box.innerHTML = entriesHtml(past);
+  } catch (err) {
+    box.innerHTML = `<div class="muted">Konnte nicht geladen werden (${esc(err.message)}).</div>`;
+  }
 }
 
 async function login() {
@@ -167,8 +202,8 @@ async function add() {
   finally { $('#addBtn').disabled = false; }
 }
 
-/* Löschen: erster Tipp fragt nach ("Sicher?"), zweiter löscht */
-$('#list').addEventListener('click', async ev => {
+/* Löschen (aktuelle und vergangene Einträge): erster Tipp fragt nach ("Sicher?"), zweiter löscht */
+$('#app').addEventListener('click', async ev => {
   const b = ev.target.closest('.del'); if (!b) return;
   if (!b.classList.contains('confirm')) {
     document.querySelectorAll('.del.confirm').forEach(x => { x.classList.remove('confirm'); x.textContent = 'Löschen'; });
@@ -179,6 +214,7 @@ $('#list').addEventListener('click', async ev => {
     const res = await call({ action: 'delete', id: b.dataset.id });
     if (!res.ok && !res.entries) throw new Error(res.error || 'Fehler');
     renderList(res.entries);
+    loadPast();
   } catch (err) { b.disabled = false; b.textContent = 'Fehler'; $('#addMsg').className = 'msg err'; $('#addMsg').textContent = err.message; }
 });
 
