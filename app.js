@@ -30,7 +30,7 @@ const CONFIG = {
   // dort die verbundenen Zellen (colspan/rowspan) mitgeliefert werden.
   CITY_GID: '1732916025',
   GS_SHEET: 'Geschäftsstelle',
-  CACHE_KEY: 'nevDaily.cache.v3',
+  CACHE_KEY: 'nevDaily.cache.v4',
   TEAM_KEY: 'nevDaily.team',
 };
 
@@ -308,19 +308,25 @@ async function loadMonth(y, m) {
     teams.push({ col: j, id: normTeam(short), name: short, league: parts.join(' ') });
   }
 
-  const entries = [];
+  const entries = [], closed = [];
   for (let i = first; i < grid.length && grid[i] && isDayRow(i); i++) {
     const day = +txt(i, 0);
     const date = new Date(y, m, day);
     if (date.getMonth() !== m) continue;
+    // "Halle geschlossen" in irgendeiner Spalte des Tages = ganze Halle zu (gilt für alle,
+    // auch NSK und öffentlichen Lauf aus dem Stadt-Plan)
+    for (let j = 2; j < rowLen(i); j++) if (RE_CLOSED.test(txt(i, j))) { closed.push(dateKey(date)); break; }
     for (const t of teams) {
       const cell = at(i, t.col);
       if (!cell || !cell.text) continue;
-      for (const e of parseCell(cell.lines)) entries.push({ ...e, date: dateKey(date), team: t.id });
+      for (const e of parseCell(cell.lines)) {
+        if (e.kind === 'info' && RE_CLOSED.test(e.place)) continue;   // als Schließung erfasst
+        entries.push({ ...e, date: dateKey(date), team: t.id });
+      }
     }
   }
   const stand = (metaText.match(/Stand\s+([\d.]+)/i) || [])[1] || '';
-  return { status: 'ok', name, stand, teams, entries };
+  return { status: 'ok', name, stand, teams, entries, closed };
 }
 
 async function ensureMonths(dates, force = false) {
@@ -460,6 +466,12 @@ function loadCache() {
 
 /* ---------------- Datenzugriff ---------------- */
 function monthFor(d) { return state.months.get(monthKey(d.getFullYear(), d.getMonth())); }
+const RE_CLOSED = /halle\s*geschlossen/i;
+/* Halle an diesem Tag laut Trainingsplan geschlossen? */
+function isClosed(d) {
+  const mo = monthFor(d);
+  return !!(mo && mo.status === 'ok' && mo.closed && mo.closed.includes(dateKey(d)));
+}
 function entriesOn(d) {
   const mo = monthFor(d);
   return mo && mo.status === 'ok' ? mo.entries.filter(e => e.date === dateKey(d)) : [];
@@ -556,6 +568,10 @@ function renderNow() {
         <div class="now-meta"><span>${s.kind === 'home' ? 'seit ' + fmtMin(s.start) + ' (Ende geschätzt)' : fmtMin(s.start) + ' – ' + fmtMin(s.end)}</span><span>${what}</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div>`;
     }
+  } else if (isClosed(today)) {
+    // Halle laut Trainingsplan geschlossen: kein Stadt-Plan, keine Eisaufbereitung
+    html += `<div class="now-free closed">Halle geschlossen</div>
+      <div class="now-meta muted">heute laut Trainingsplan – kein NSK, kein öffentlicher Lauf</div>`;
   } else {
     // Kein NEV laut Trainingsplan -> Belegungsplan der Stadt fragen.
     // Reihenfolge: 1. Fremdbelegung laut Stadt (NSK, öffentlich, Schule)
@@ -655,7 +671,9 @@ function renderDay() {
   let slots = groupSlots(list);
   // Fremdbelegung (NSK, öffentlicher Lauf, Schule) aus dem Belegungsplan Stadt.
   // NEV-Blöcke daraus werden nicht gezeigt – maßgeblich ist der Trainingsplan.
-  if (!$('#hideCity').checked && mode !== 'office') {
+  const closed = isClosed(d);
+  if (closed) slots.unshift({ kind: 'closed', type: 'closed', start: null, end: null, teams: [] });
+  if (!closed && !$('#hideCity').checked && mode !== 'office') {
     for (const b of cityBlocksOn(d)) {
       if (b.kind === 'nev') continue;
       slots.push({ kind: 'city', type: 'city', cityKind: b.kind, start: b.start, end: b.end, label: cityTitle(b), refs: b.refs, teams: [] });
@@ -695,6 +713,11 @@ function renderDay() {
     // Karte erst ausgrauen, wenn auch das parallele Off-Ice vorbei ist
     const live = isLive(s), past = isPast(s) && (s.parallel || []).every(isPast);
     const cls = ['slot', s.type, `k-${s.kind}`, live ? 'live' : '', past && !live ? 'past' : '', s.cancelled ? 'cancelled' : ''].join(' ');
+    if (s.kind === 'closed') {
+      return `<li class="slot closed"><div class="t">ganzer<small>Tag</small></div><div>
+        <div class="who">Halle geschlossen</div>
+        <div class="where"><span class="muted">laut Trainingsplan – gilt auch für NSK und öffentlichen Lauf</span></div></div></li>`;
+    }
     if (s.kind === 'gs') {
       return `<li class="${cls}">${timeHtml(s)}<div>
         <div class="who">Geschäftsstelle geöffnet${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
@@ -755,7 +778,8 @@ function renderWeek() {
     else if (mo.status !== 'ok') inner = `<div class="wnone">Plan ${esc(mo.name)} noch nicht online</div>`;
     else {
       const list = groupSlots(entriesOn(d).filter(e => e.team === state.team));
-      inner = list.length ? `<div>${list.map(s => {
+      const closedTag = isClosed(d) ? '<div class="wclosed">Halle geschlossen</div>' : '';
+      inner = closedTag && !list.length ? closedTag : list.length ? `<div>${closedTag}${list.map(s => {
         const live = !s.cancelled && dateKey(d) === todayKey && s.start <= now && now < s.end;
         const time = s.start == null ? '' : (s.kind === 'home' || s.kind === 'away') ? fmtMin(s.start) : `${fmtMin(s.start)} – ${fmtMin(s.end)}`;
         return `<div class="wentry${s.cancelled ? ' cancelled' : ''}"><span class="t">${time}</span>${live ? ' <span class="badge live">jetzt</span>' : ''}${s.cancelled ? ' <span class="badge cancel">fällt aus</span>' : ''}

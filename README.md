@@ -15,6 +15,8 @@ Die Seite liest die Blätter über die öffentliche HTML-Ansicht von Google (`ht
 
 Wird ein Monatsblatt noch nicht gefunden, zeigt die Seite „Plan … noch nicht online“.
 
+**Halle geschlossen.** Steht an einem Tag in irgendeiner Spalte „Halle geschlossen“, gilt die Halle den ganzen Tag als zu: Die Jetzt-Karte zeigt „Halle geschlossen“, im Tagesplan und in der Wochenansicht steht ein entsprechender Hinweis, und der Belegungsplan Stadt (NSK, öffentlicher Lauf, Schule) sowie die Eisaufbereitung werden für diesen Tag nicht angezeigt.
+
 Erkannte Zellformate:
 
 | Zelle | Bedeutung |

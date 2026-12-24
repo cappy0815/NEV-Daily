@@ -222,3 +222,10 @@ select {
 .top > a:first-child { display: block; flex: none; line-height: 0; }
 @media (max-width: 380px) { .top { gap: 8px; } .logo { width: 48px; } .title { font-size: 1.25rem; } }
 .slot.gs.live { background: #123a24; border-color: var(--gs); box-shadow: 0 0 0 1px var(--gs) inset; }
+
+/* ---------- Halle geschlossen ---------- */
+.now-free.closed { color: #ff6b81; }
+.slot.closed { border-left-color: #ff6b81; background: #2a1013; }
+.slot.closed .who { color: #ffb3bf; }
+.slot.closed .t { color: #ffb3bf; }
+.wclosed { color: #ff6b81; font-weight: 800; align-self: center; }
