@@ -52,6 +52,10 @@ Logo und Farben: Neusser EV (neusserev.de).
 GitHub Pages liefert alle Dateien mit `Cache-Control: max-age=600` aus; Handys nehmen `app.js` und `style.css` dann bis zu 10 Minuten aus dem Cache, auch beim Neuladen.
 Deshalb bei jeder Änderung in `index.html` die Versionsnummer erhöhen (drei Stellen: `style.css?v=…`, `app.js?v=…` und die Anzeige „Version …“ im Footer).
 
+## Sonderpläne der Stadt
+
+`ausnahmen-stadt.json` enthält Tage, an denen die Stadt vom Wochenplan abweicht (z. B. Weihnachten/Neujahr, Schulferien). An diesen Tagen ersetzt die Liste den „Belegungsplan Stadt“ komplett. Format je Tag: `{ "von": "HH:MM", "bis": "HH:MM", "label": "NSK" | "Öffentl." | "Öffentl. Disco" | "NSK Laufschule" | "NEV" | "Schule" }`. Die Jetzt-Karte zeigt dann „laut Sonderplan der Stadt (Stand …)“, der Tagesplan das Kennzeichen „Sonderplan Stadt“. „Halle geschlossen“ im Trainingsplan hat Vorrang.
+
 ## Geschäftsstelle (GS)
 
 - **Anzeige:** NEV Daily liest das Blatt „Geschäftsstelle“ im Trainingsplan (Spalten ID | Datum TT.MM.JJJJ | von | bis | Initialen | eingetragen am). Ist die GS gerade geöffnet, erscheint über der Jetzt-Karte ein grüner Hinweis; ein Eintrag für später am Tag wird ebenfalls angezeigt. Im Tagesplan steht die GS als grüne Karte, in jeder Ansicht und unabhängig von den Filtern.

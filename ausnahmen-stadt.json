@@ -1,0 +1,95 @@
+{
+  "quelle": "Belegungsplan Eissporthalle Südpark Neuss, Sonderplan Weihnachten/Neujahr",
+  "stand": "04.12.2026",
+  "hinweis": "Ersetzt an den genannten Tagen den Wochenplan im Blatt 'Belegungsplan Stadt'. Zeiten aus dem PDF der Stadt (Zeitleiste 06–24 Uhr, Viertelstunden). Bezeichnungen wie im Wochenplan, damit sie gleich eingeordnet werden.",
+  "tage": {
+    "2026-12-26": [
+      { "von": "12:00", "bis": "16:00", "label": "Öffentl." },
+      { "von": "17:00", "bis": "19:00", "label": "Öffentl. Disco" }
+    ],
+    "2026-12-27": [
+      { "von": "06:00", "bis": "09:45", "label": "NSK" },
+      { "von": "10:00", "bis": "12:00", "label": "NSK Laufschule" },
+      { "von": "10:00", "bis": "16:00", "label": "Öffentl." },
+      { "von": "17:00", "bis": "19:00", "label": "Öffentl. Disco" },
+      { "von": "19:30", "bis": "22:30", "label": "NEV" }
+    ],
+    "2026-12-28": [
+      { "von": "08:00", "bis": "10:45", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "15:00", "bis": "16:45", "label": "NSK" },
+      { "von": "17:00", "bis": "19:15", "label": "NSK" },
+      { "von": "19:15", "bis": "20:15", "label": "NEV" },
+      { "von": "20:30", "bis": "22:15", "label": "Öffentl. Disco" },
+      { "von": "22:30", "bis": "23:30", "label": "NEV" }
+    ],
+    "2026-12-29": [
+      { "von": "06:00", "bis": "08:00", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "15:00", "bis": "17:30", "label": "NEV" },
+      { "von": "17:45", "bis": "18:30", "label": "NEV" },
+      { "von": "18:45", "bis": "19:45", "label": "NEV" },
+      { "von": "20:00", "bis": "21:00", "label": "NEV" },
+      { "von": "21:15", "bis": "22:15", "label": "NEV" },
+      { "von": "22:30", "bis": "23:30", "label": "NEV" }
+    ],
+    "2026-12-30": [
+      { "von": "06:00", "bis": "08:00", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "15:00", "bis": "17:15", "label": "NSK" },
+      { "von": "17:30", "bis": "19:30", "label": "Öffentl. Disco" },
+      { "von": "19:45", "bis": "20:30", "label": "NEV" },
+      { "von": "20:45", "bis": "23:45", "label": "NSK" }
+    ],
+    "2026-12-31": [
+      { "von": "11:00", "bis": "13:45", "label": "Öffentl." }
+    ],
+    "2027-01-01": [
+      { "von": "12:00", "bis": "16:00", "label": "Öffentl." },
+      { "von": "17:00", "bis": "19:00", "label": "Öffentl. Disco" }
+    ],
+    "2027-01-02": [
+      { "von": "06:00", "bis": "07:00", "label": "NSK" },
+      { "von": "07:15", "bis": "10:15", "label": "NSK" },
+      { "von": "10:15", "bis": "11:15", "label": "NEV" },
+      { "von": "11:30", "bis": "13:30", "label": "NSK Laufschule" },
+      { "von": "11:30", "bis": "17:30", "label": "Öffentl." },
+      { "von": "17:45", "bis": "20:00", "label": "NEV" },
+      { "von": "20:15", "bis": "23:00", "label": "NEV" }
+    ],
+    "2027-01-03": [
+      { "von": "06:00", "bis": "09:45", "label": "NSK" },
+      { "von": "10:00", "bis": "12:00", "label": "NSK Laufschule" },
+      { "von": "10:00", "bis": "16:00", "label": "Öffentl." },
+      { "von": "17:00", "bis": "19:00", "label": "Öffentl. Disco" },
+      { "von": "19:30", "bis": "22:30", "label": "NEV" }
+    ],
+    "2027-01-04": [
+      { "von": "08:00", "bis": "10:45", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "15:00", "bis": "16:45", "label": "NSK" },
+      { "von": "17:00", "bis": "19:15", "label": "NSK" },
+      { "von": "19:15", "bis": "20:15", "label": "NEV" },
+      { "von": "20:30", "bis": "22:15", "label": "Öffentl. Disco" },
+      { "von": "22:30", "bis": "23:30", "label": "NEV" }
+    ],
+    "2027-01-05": [
+      { "von": "06:00", "bis": "08:00", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "15:00", "bis": "17:30", "label": "NEV" },
+      { "von": "17:45", "bis": "18:30", "label": "NEV" },
+      { "von": "18:45", "bis": "19:45", "label": "NEV" },
+      { "von": "20:00", "bis": "21:00", "label": "NEV" },
+      { "von": "21:15", "bis": "22:15", "label": "NEV" },
+      { "von": "22:30", "bis": "23:30", "label": "NEV" }
+    ],
+    "2027-01-06": [
+      { "von": "06:00", "bis": "08:00", "label": "NSK" },
+      { "von": "11:00", "bis": "14:45", "label": "Öffentl." },
+      { "von": "16:00", "bis": "17:00", "label": "NSK" },
+      { "von": "17:30", "bis": "19:30", "label": "Öffentl. Disco" },
+      { "von": "19:45", "bis": "20:30", "label": "NEV" },
+      { "von": "20:45", "bis": "23:45", "label": "NSK" }
+    ]
+  }
+}

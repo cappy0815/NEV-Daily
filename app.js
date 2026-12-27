@@ -442,9 +442,33 @@ function cityTitle(b) {
   }
   return b.label;
 }
+/* Sonderpläne der Stadt (z. B. Weihnachten/Neujahr) aus ausnahmen-stadt.json:
+   ersetzen an den genannten Tagen den Wochenplan komplett. */
+async function loadCityExceptions() {
+  try {
+    const r = await fetch(`ausnahmen-stadt.json?_=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const tage = {};
+    for (const [k, list] of Object.entries(j.tage || {})) {
+      tage[k] = list.map(e => ({ start: toMin(e.von), end: toMin(e.bis), label: e.label, kind: cityKind(e.label), refs: [], exc: true }));
+    }
+    state.cityExc = { stand: j.stand || '', tage };
+  } catch (err) {
+    console.error('Sonderplan Stadt:', err);
+    if (!state.cityExc) state.cityExc = { stand: '', tage: {} };
+  }
+}
+const cityExcOn = d => (state.cityExc && state.cityExc.tage[dateKey(d)]) || null;
 function cityBlocksOn(d) {
+  const exc = cityExcOn(d);
+  if (exc) return exc.map(b => ({ ...b, wd: d.getDay() })).sort((a, b) => a.start - b.start);
   return state.city && state.city.status === 'ok' ? state.city.blocks.filter(b => b.wd === d.getDay()) : [];
 }
+const citySrc = d => cityExcOn(d)
+  ? `laut Sonderplan der Stadt${state.cityExc.stand ? ' (Stand ' + esc(state.cityExc.stand) + ')' : ''}`
+  : 'laut Belegungsplan Stadt (Wochenplan)';
 
 function saveCache() {
   const obj = {};
@@ -602,7 +626,7 @@ function renderNow() {
           <div class="now-meta"><span>${fmtMin(b.start)} – ${fmtMin(b.end)}</span></div>
           <div class="bar city"><i style="width:${pct}%"></i></div>`;
       }
-      html += `<div class="now-src">laut Belegungsplan Stadt (Wochenplan)</div>`;
+      html += `<div class="now-src">${citySrc(today)}</div>`;
     } else if (gapOk) {
       const pct = Math.min(100, Math.max(0, (now - prevUse.end) / (zEnd - prevUse.end) * 100));
       const after = nextUse ? `<span>danach: ${nextUse.start > zEnd ? 'ab ' + fmtMin(nextUse.start) + ' ' : ''}${nextUse.label}</span>` : '';
@@ -618,7 +642,7 @@ function renderNow() {
         html += `<div class="now-team">NEV-Vereinszeit</div>
           <div class="now-meta"><span>${fmtMin(nevBlock.start)} – ${fmtMin(nevBlock.end)}</span><span>${hint}</span></div>
           <div class="bar city"><i style="width:${pct}%"></i></div>
-          <div class="now-src">laut Belegungsplan Stadt (Wochenplan)</div>`;
+          <div class="now-src">${citySrc(today)}</div>`;
       } else {
         html += `<div class="now-free">Keine Belegung</div>
           <div class="now-meta muted">${nextUse ? `ab ${fmtMin(nextUse.start)}: ${nextUse.label}` : 'heute nichts mehr'}</div>`;
@@ -676,7 +700,7 @@ function renderDay() {
   if (!closed && !$('#hideCity').checked && mode !== 'office') {
     for (const b of cityBlocksOn(d)) {
       if (b.kind === 'nev') continue;
-      slots.push({ kind: 'city', type: 'city', cityKind: b.kind, start: b.start, end: b.end, label: cityTitle(b), refs: b.refs, teams: [] });
+      slots.push({ kind: 'city', type: 'city', cityKind: b.kind, start: b.start, end: b.end, label: cityTitle(b), refs: b.refs, exc: !!b.exc, teams: [] });
     }
     slots.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || (a.end ?? 0) - (b.end ?? 0));
   }
@@ -726,7 +750,7 @@ function renderDay() {
     if (s.kind === 'city') {
       return `<li class="${cls} city-${s.cityKind}">${timeHtml(s)}<div>
         <div class="who">${esc(s.label)}${live ? ' <span class="badge live">jetzt</span>' : ''}</div>
-        <div class="where"><span class="badge city">Stadt-Plan</span></div></div></li>`;
+        <div class="where"><span class="badge city">${s.exc ? 'Sonderplan Stadt' : 'Stadt-Plan'}</span></div></div></li>`;
     }
     const par = (s.parallel || []).length ? `<div class="par"><div class="par-h">parallel Off-Ice</div>${s.parallel.map(o => {
       const ol = isLive(o), op = isPast(o);
@@ -829,7 +853,7 @@ async function refresh(force = true) {
   const today = startOfDay(nowNeuss());
   const dates = [today, addDays(today, state.dayOffset), ...weekDays()];
   try {
-    await Promise.all([ensureMonths(dates, force).then(() => loadGS()), loadCity(force)]);
+    await Promise.all([ensureMonths(dates, force).then(() => loadGS()), loadCity(force), loadCityExceptions()]);
     saveCache();
     state.lastLoad = new Date();
   } finally {
