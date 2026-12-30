@@ -229,3 +229,10 @@ select {
 .slot.closed .who { color: #ffb3bf; }
 .slot.closed .t { color: #ffb3bf; }
 .wclosed { color: #ff6b81; font-weight: 800; align-self: center; }
+
+/* ---------- Sonderaktion (★, für alle) ---------- */
+:root { --special: #ffd54a; }
+.slot.special { border-left-color: var(--special); background: linear-gradient(90deg, #2b2410 0%, #181818 75%); border-color: #5a4a14; }
+.slot.special .who { color: var(--special); }
+.slot.special.live { border-color: var(--special); box-shadow: 0 0 0 1px var(--special) inset; background: #2b2410; }
+.badge.special { background: var(--special); color: #2b2000; }

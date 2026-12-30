@@ -30,7 +30,7 @@ const CONFIG = {
   // dort die verbundenen Zellen (colspan/rowspan) mitgeliefert werden.
   CITY_GID: '1732916025',
   GS_SHEET: 'Geschäftsstelle',
-  CACHE_KEY: 'nevDaily.cache.v4',
+  CACHE_KEY: 'nevDaily.cache.v5',
   TEAM_KEY: 'nevDaily.team',
 };
 
@@ -161,8 +161,8 @@ function parseCell(cellLines) {
 }
 
 /* belegt der Eintrag die Halle in Neuss? (Eis oder Off-Ice-Raum) */
-const inHall = e => e.type === 'ice' || e.type === 'office' || e.type === 'game';
-const onIce = e => e.type === 'ice' || e.type === 'game';
+const inHall = e => e.type === 'ice' || e.type === 'office' || e.type === 'game' || e.type === 'special';
+const onIce = e => e.type === 'ice' || e.type === 'game' || e.type === 'special';
 
 /* ---------------- HTML-Ansicht eines Blatts lesen ----------------
    Die HTML-Ansicht (htmlview) liefert – anders als CSV – verbundene Zellen
@@ -309,8 +309,15 @@ async function loadMonth(y, m) {
   }
 
   const entries = [], closed = [];
-  for (let i = first; i < grid.length && grid[i] && isDayRow(i); i++) {
-    const day = +txt(i, 0);
+  let prevDay = 0;
+  for (let i = first; i < grid.length && grid[i]; i++) {
+    // Tag aus Spalte A; fehlt die Zahl (Tippfehler im Blatt), aber der Wochentag in
+    // Spalte B passt zum Folgetag, wird der Tag ergänzt. Sonst ist der Datenblock zu Ende.
+    let day;
+    if (isDayRow(i)) day = +txt(i, 0);
+    else if (!txt(i, 0) && prevDay && txt(i, 1).toUpperCase() === WD_SHEET[new Date(y, m, prevDay + 1).getDay()]) day = prevDay + 1;
+    else break;
+    prevDay = day;
     const date = new Date(y, m, day);
     if (date.getMonth() !== m) continue;
     // "Halle geschlossen" in irgendeiner Spalte des Tages = ganze Halle zu (gilt für alle,
@@ -319,6 +326,19 @@ async function loadMonth(y, m) {
     for (const t of teams) {
       const cell = at(i, t.col);
       if (!cell || !cell.text) continue;
+      // Sonderaktion: Zelle beginnt mit "★" -> Termin für alle, keiner Mannschaft zugeordnet.
+      // Zeile 1 = Titel, folgende Zeilen = Uhrzeit (z. B. "21.00 - 22.30").
+      if (cell.text.trim().startsWith('★')) {
+        const [first, ...rest] = cell.lines.filter(l => l.t.trim());
+        const title = first.t.replace(/^\s*★\s*/, '').trim();
+        for (const e of parseCell(rest)) {
+          if (e.start == null) continue;
+          entries.push({ kind: 'special', type: 'special', title, start: e.start, end: e.end,
+            place: e.type === 'ice' ? e.place : '', cancelled: e.cancelled || first.x,
+            date: dateKey(date), team: `__sp:${title}` });
+        }
+        continue;
+      }
       for (const e of parseCell(cell.lines)) {
         if (e.kind === 'info' && RE_CLOSED.test(e.place)) continue;   // als Schließung erfasst
         entries.push({ ...e, date: dateKey(date), team: t.id });
@@ -508,7 +528,8 @@ function teamInfo(id) {
   }
   return { id, name: id, league: '' };
 }
-const teamName = id => teamInfo(id).name;
+// Sonderaktionen (★) tragen ihren Titel als "Mannschaft" (__sp:<Titel>)
+const teamName = id => (id.startsWith('__sp:') ? `★ ${id.slice(5)}` : teamInfo(id).name);
 
 /* Einträge mit gleicher Zeit + Ort zusammenfassen (z. B. U7 + U9 gemeinsam) */
 function groupSlots(list) {
@@ -523,6 +544,9 @@ function groupSlots(list) {
 
 /* ---------------- Rendering: Bausteine ---------------- */
 function placeBadges(e) {
+  if (e.kind === 'special') {
+    return `<span class="badge special">für alle</span>${e.place ? `<span>${esc(e.place)}</span>` : ''}`;
+  }
   if (e.kind === 'home' || e.kind === 'away') {
     const b = [`<span class="badge ${e.kind}">${e.kind === 'home' ? 'Heimspiel' : 'Auswärts'}</span>`];
     if (e.note) b.push(`<span class="badge">${esc(e.note)}</span>`);
@@ -587,7 +611,7 @@ function renderNow() {
   if (iceNow.length) {
     for (const s of iceNow) {
       const pct = Math.min(100, Math.max(0, (now - s.start) / (s.end - s.start) * 100));
-      const what = s.kind === 'home' ? `Heimspiel${s.opponent ? ' vs. ' + esc(s.opponent) : ''}` : esc(s.place || 'Eis');
+      const what = s.kind === 'home' ? `Heimspiel${s.opponent ? ' vs. ' + esc(s.opponent) : ''}` : s.kind === 'special' ? '<span class="badge special">für alle</span>' : esc(s.place || 'Eis');
       html += `<div class="now-team">${teamsHtml(s.teams)}</div>
         <div class="now-meta"><span>${s.kind === 'home' ? 'seit ' + fmtMin(s.start) + ' (Ende geschätzt)' : fmtMin(s.start) + ' – ' + fmtMin(s.end)}</span><span>${what}</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div>`;
@@ -712,7 +736,7 @@ function renderDay() {
   // Ansicht "Alle": Off-Ice der NEV-Eiszeit zuordnen, die zur selben Zeit läuft.
   // Vorrang hat die Eiszeit, in die der Off-Ice-Beginn fällt, sonst die mit der größten Überschneidung.
   if (mode === 'all') {
-    const hosts = slots.filter(s => (s.type === 'ice' || s.type === 'game') && s.kind !== 'city' && !s.cancelled && s.start != null);
+    const hosts = slots.filter(s => (s.type === 'ice' || s.type === 'game' || s.type === 'special') && s.kind !== 'city' && !s.cancelled && s.start != null);
     hosts.forEach(h => { h.parallel = []; });
     for (const o of slots.filter(s => s.type === 'office' && s.start != null)) {
       const ov = h => Math.min(h.end, o.end) - Math.max(h.start, o.start);
@@ -801,7 +825,8 @@ function renderWeek() {
     if (!mo) inner = '<div class="wnone">Lade …</div>';
     else if (mo.status !== 'ok') inner = `<div class="wnone">Plan ${esc(mo.name)} noch nicht online</div>`;
     else {
-      const list = groupSlots(entriesOn(d).filter(e => e.team === state.team));
+      // Sonderaktionen (★) gelten für alle Mannschaften
+      const list = groupSlots(entriesOn(d).filter(e => e.team === state.team || e.kind === 'special'));
       const closedTag = isClosed(d) ? '<div class="wclosed">Halle geschlossen</div>' : '';
       inner = closedTag && !list.length ? closedTag : list.length ? `<div>${closedTag}${list.map(s => {
         const live = !s.cancelled && dateKey(d) === todayKey && s.start <= now && now < s.end;
